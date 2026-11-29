@@ -1,0 +1,44 @@
+# Two containers on one Docker network, "event-net":
+#   db   PostgreSQL 16
+#   app  this demo: applies the migrations in ./migrations, then starts,
+#        reaching the database by its service name "db"
+services:
+  db:
+    image: postgres:16
+    command: ["postgres", "-c", "timezone=Asia/Baku"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: event_management
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"                           # optional: psql/pgAdmin from your computer on port 5433
+    networks:
+      - event-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d event_management"]
+      interval: 5s
+      timeout: 5s
+      retries: 120
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/event_management
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - event-net
+
+networks:
+  event-net:
+    name: event-net
+    driver: bridge
+
+volumes:
+  db-data:
